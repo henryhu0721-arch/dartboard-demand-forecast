@@ -31,6 +31,7 @@ scripts/make_sample_data.py   synthetic data with the same columns
 tests/                        19 tests
 Dockerfile                    the job as a container
 docs/deploy_aws.md            run it on AWS Fargate on a schedule
+docs/aws_run.md               record of the Fargate runs, with logs
 ```
 
 ## Run it
@@ -49,6 +50,8 @@ Or as a container:
 docker build -t dartboard-forecast .
 docker run --rm dartboard-forecast
 ```
+
+The same image runs on AWS ECS Fargate on a weekly EventBridge schedule, with logs in CloudWatch and outputs in S3. Steps: [`docs/deploy_aws.md`](docs/deploy_aws.md). Record of the runs: [`docs/aws_run.md`](docs/aws_run.md).
 
 `run` writes `forecast.csv` (mean, P10, P90 per county-week), `metrics.json` and `model.json`. `plan` writes `plan.json` and `assignment.csv`. Add `--damping 0.8` to either command for the scenario where growth fades by 20% a year.
 

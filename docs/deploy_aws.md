@@ -19,7 +19,7 @@ CloudShell forgets variables when the session ends. Run this block again if you 
 ## 1. Build and test the image
 
 ```bash
-git clone https://github.com/<your-user>/dartboard-demand-forecast.git
+git clone https://github.com/henryhu0721-arch/dartboard-demand-forecast.git
 cd dartboard-demand-forecast
 docker build -t $NAME .
 docker run --rm $NAME
@@ -116,6 +116,20 @@ aws scheduler create-schedule --name ${NAME}-weekly \
   --target "{\"Arn\":\"arn:aws:ecs:$AWS_REGION:$ACCOUNT:cluster/$NAME\",\"RoleArn\":\"arn:aws:iam::$ACCOUNT:role/${NAME}-scheduler\",\"EcsParameters\":{\"TaskDefinitionArn\":\"arn:aws:ecs:$AWS_REGION:$ACCOUNT:task-definition/$NAME\",\"TaskCount\":1,\"LaunchType\":\"FARGATE\",\"NetworkConfiguration\":{\"awsvpcConfiguration\":{\"Subnets\":[\"$SUBNET\"],\"SecurityGroups\":[\"$SG\"],\"AssignPublicIp\":\"ENABLED\"}}}}"
 aws scheduler get-schedule --name ${NAME}-weekly --query '[State,ScheduleExpression]'
 ```
+
+Creating the schedule succeeds even if the scheduler role cannot run the task. To test the whole path now instead of waiting for Monday, fire the same target once, two minutes from now:
+
+```bash
+AT=$(date -u -d '+2 minutes' +%Y-%m-%dT%H:%M:%S)
+aws scheduler create-schedule --name ${NAME}-test --schedule-expression "at($AT)" --schedule-expression-timezone UTC \
+  --flexible-time-window Mode=OFF --action-after-completion DELETE \
+  --target "$(aws scheduler get-schedule --name ${NAME}-weekly --query Target --output json)"
+sleep 180
+aws ecs describe-tasks --cluster $NAME --tasks $(aws ecs list-tasks --cluster $NAME --desired-status STOPPED --query taskArns --output text) \
+  --query 'tasks[].[startedBy,containers[0].exitCode,stoppedAt]' --output text
+```
+
+A line that starts with `chronos-schedule/` and has exit code 0 is the scheduled run.
 
 ## 8. Delete everything
 
