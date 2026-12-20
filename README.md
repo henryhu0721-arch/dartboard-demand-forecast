@@ -27,8 +27,9 @@ src/dartboard/
   reconcile.py   county / state / total reconciliation (bottom-up, OLS, MinT with shrinkage)
   network.py     DC location as a MILP, solved with HiGHS through scipy
   cli.py         the batch job: validate -> backtest -> quality gates -> fit -> forecast
+  api.py         read-only scenario API (FastAPI) on the model the batch job wrote
 scripts/make_sample_data.py   synthetic data with the same columns
-tests/                        19 tests
+tests/                        25 tests
 Dockerfile                    the job as a container
 docs/deploy_aws.md            run it on AWS Fargate on a schedule
 docs/aws_run.md               record of the Fargate runs, with logs
@@ -54,6 +55,29 @@ docker run --rm dartboard-forecast
 The same image runs on AWS ECS Fargate on a weekly EventBridge schedule, with logs in CloudWatch and outputs in S3. Steps: [`docs/deploy_aws.md`](docs/deploy_aws.md). Record of the runs: [`docs/aws_run.md`](docs/aws_run.md).
 
 `run` writes `forecast.csv` (mean, P10, P90 per county-week), `metrics.json` and `model.json`. `plan` writes `plan.json` and `assignment.csv`. Add `--damping 0.8` to either command for the scenario where growth fades by 20% a year.
+
+## Ask it a question between two runs
+
+The forecast itself is a weekly batch job, because planning does not need an answer in milliseconds. The API is for the questions planners ask in between: "what does this county look like next quarter" and "what if growth fades". It loads the model file the batch job wrote (`MODEL_PATH`), or fits once at start-up if there is none. It never trains on a request.
+
+```bash
+PYTHONPATH=src python -m dartboard.cli serve --data-dir data/sample --port 8000
+# or: docker run --rm -p 8000:8000 dartboard-forecast serve
+
+curl localhost:8000/health
+curl -X POST localhost:8000/forecast -H 'content-type: application/json' \
+     -d '{"fips": [90001, 90003], "year": 2016, "week_from": 1, "week_to": 13}'
+curl -X POST localhost:8000/scenario -H 'content-type: application/json' -d '{"damping": 0.8}'
+```
+
+| Endpoint | Answers |
+|---|---|
+| `GET /health` | is the service up, and which model is loaded |
+| `GET /model` | growth rate, residual sd, last training week, counties |
+| `POST /forecast` | mean, P10, P90 for up to 200 counties and a range of weeks, with an optional `damping` |
+| `POST /scenario` | network peak pallets and yearly sales under a `damping` factor, against the base case |
+
+Interactive docs are at `/docs`. Requests are validated before they reach the model: an unknown county is a 404 that lists the codes, and a bad week range, a year outside the horizon or a damping factor above 1 is a 422. The network optimization is deliberately not an endpoint. A solve takes minutes, so it stays the batch command `plan`.
 
 ## How the job protects itself
 

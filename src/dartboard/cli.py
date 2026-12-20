@@ -2,10 +2,12 @@
 
     python -m dartboard.cli run  --data-dir data/sample --out-dir out
     python -m dartboard.cli plan --data-dir data/sample --out-dir out
+    python -m dartboard.cli serve --data-dir data/sample --port 8000
 
 `run` validates the input, backtests the model against the baseline, refuses to publish if the quality
 gates fail, then refits on all history and writes the forecast. `plan` sizes the network from that forecast.
-If OUTPUT_S3 is set (s3://bucket/prefix), every output file is also uploaded there.
+If OUTPUT_S3 is set (s3://bucket/prefix), every output file is also uploaded there. `serve` starts the
+read-only scenario API (see api.py) on the model the batch job wrote, or fits once if there is none.
 """
 from __future__ import annotations
 
@@ -106,6 +108,14 @@ def cmd_plan(args) -> int:
     return 0 if plan.get("feasible") else 2
 
 
+def cmd_serve(args) -> int:
+    import uvicorn                                       # only needed when serving
+
+    from .api import create_app
+    uvicorn.run(create_app(args.data_dir, args.model_path), host=args.host, port=args.port, log_level="info")
+    return 0
+
+
 def main(argv=None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     p = argparse.ArgumentParser(prog="dartboard")
@@ -121,6 +131,12 @@ def main(argv=None) -> int:
     sub.choices["run"].add_argument("--folds", type=int, default=4)
     sub.choices["run"].add_argument("--force", action="store_true", help="publish even if a quality gate fails")
     sub.choices["plan"].add_argument("--time-limit", type=float, default=1800)
+    s = sub.add_parser("serve")
+    s.add_argument("--data-dir", default=os.environ.get("DATA_DIR", "data/sample"))
+    s.add_argument("--model-path", default=os.environ.get("MODEL_PATH"), help="model.json from a batch run; fitted at start-up if absent")
+    s.add_argument("--host", default=os.environ.get("HOST", "0.0.0.0"))
+    s.add_argument("--port", type=int, default=int(os.environ.get("PORT", 8000)))
+    s.set_defaults(fn=cmd_serve)
     args = p.parse_args(argv)
     try:
         return args.fn(args)

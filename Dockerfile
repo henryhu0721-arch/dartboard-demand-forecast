@@ -14,6 +14,8 @@ RUN python scripts/make_sample_data.py /app/data/sample
 ENV PYTHONPATH=/app/src DATA_DIR=/app/data/sample OUT_DIR=/tmp/out
 RUN useradd --create-home runner
 USER runner
+# `docker run -p 8000:8000 dartboard-forecast serve` starts the scenario API instead of the batch job
+EXPOSE 8000
 
 ENTRYPOINT ["python", "-m", "dartboard.cli"]
 CMD ["run"]
