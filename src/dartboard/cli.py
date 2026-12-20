@@ -8,6 +8,7 @@
 gates fail, then refits on all history and writes the forecast. `plan` sizes the network from that forecast.
 If OUTPUT_S3 is set (s3://bucket/prefix), every output file is also uploaded there. `serve` starts the
 read-only scenario API (see api.py) on the model the batch job wrote, or fits once if there is none.
+`dashboard` starts the planner-facing Dash page (see dashboard.py; needs requirements-dashboard.txt).
 """
 from __future__ import annotations
 
@@ -116,6 +117,12 @@ def cmd_serve(args) -> int:
     return 0
 
 
+def cmd_dashboard(args) -> int:
+    from .dashboard import create_dashboard
+    create_dashboard(args.data_dir, args.model_path).run(host=args.host, port=args.port, debug=False)
+    return 0
+
+
 def main(argv=None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     p = argparse.ArgumentParser(prog="dartboard")
@@ -137,6 +144,12 @@ def main(argv=None) -> int:
     s.add_argument("--host", default=os.environ.get("HOST", "0.0.0.0"))
     s.add_argument("--port", type=int, default=int(os.environ.get("PORT", 8000)))
     s.set_defaults(fn=cmd_serve)
+    s = sub.add_parser("dashboard")
+    s.add_argument("--data-dir", default=os.environ.get("DATA_DIR", "data/sample"))
+    s.add_argument("--model-path", default=os.environ.get("MODEL_PATH"))
+    s.add_argument("--host", default=os.environ.get("HOST", "127.0.0.1"))
+    s.add_argument("--port", type=int, default=8050)
+    s.set_defaults(fn=cmd_dashboard)
     args = p.parse_args(argv)
     try:
         return args.fn(args)

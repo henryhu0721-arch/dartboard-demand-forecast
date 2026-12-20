@@ -1,0 +1,3 @@
+-r requirements.txt
+# only for the planner-facing page (python -m dartboard.cli dashboard)
+dash>=2.17

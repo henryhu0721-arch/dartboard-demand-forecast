@@ -28,8 +28,9 @@ src/dartboard/
   network.py     DC location as a MILP, solved with HiGHS through scipy
   cli.py         the batch job: validate -> backtest -> quality gates -> fit -> forecast
   api.py         read-only scenario API (FastAPI) on the model the batch job wrote
+  dashboard.py   planner-facing page (Dash): state or county, growth slider, forecast with its interval
 scripts/make_sample_data.py   synthetic data with the same columns
-tests/                        25 tests
+tests/                        29 tests
 Dockerfile                    the job as a container
 docs/deploy_aws.md            run it on AWS Fargate on a schedule
 docs/aws_run.md               record of the Fargate runs, with logs
@@ -78,6 +79,15 @@ curl -X POST localhost:8000/scenario -H 'content-type: application/json' -d '{"d
 | `POST /scenario` | network peak pallets and yearly sales under a `damping` factor, against the base case |
 
 Interactive docs are at `/docs`. Requests are validated before they reach the model: an unknown county is a 404 that lists the codes, and a bad week range, a year outside the horizon or a damping factor above 1 is a 422. The network optimization is deliberately not an endpoint. A solve takes minutes, so it stays the batch command `plan`.
+
+## A page for planners
+
+```bash
+pip install -r requirements-dashboard.txt
+PYTHONPATH=src python -m dartboard.cli dashboard --data-dir data/sample    # http://127.0.0.1:8050
+```
+
+Pick a state or a county and move the growth slider. The chart shows history and forecast, and the line above it shows the network peak against the base case. The P10 to P90 band appears for a single county only: county quantiles do not add up, so a band built by summing them for a state would be far too wide. The page, the API and the batch job all call the same model class.
 
 ## How the job protects itself
 
