@@ -118,7 +118,7 @@ The course dataset is not redistributed. `scripts/make_sample_data.py` generates
 
 ## Background
 
-This started as a three-person team project in a graduate supply chain analytics course, where the forecast model was given by the case and the network model was solved with PuLP. This repository is a later rebuild of the forecasting side and a rewrite of the network model, done individually after the course. One more finding from the original work is kept in the notebook: a solver that stops at a time limit can still report "Optimal". GLPK returned a six-DC plan at $888.7M after an hour; HiGHS proved the optimum at $854.0M in under five minutes.
+This started as a capstone project in a graduate supply chain analytics program, where the forecast model was given by the case and the network model was solved with PuLP. This repository is my later rebuild of the forecasting side and a rewrite of the network model. One more finding from the original work is kept in the notebook: a solver that stops at a time limit can still report "Optimal". GLPK returned a six-DC plan at $888.7M after an hour; HiGHS proved the optimum at $854.0M in under five minutes.
 
 ## Limits
 
